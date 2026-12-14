@@ -85,6 +85,21 @@
     margin-top: 5px;
 }
 
+.forgot-password {
+    display: block;
+    margin: -8px 0 12px auto;
+    padding: 0;
+    border: 0;
+    background: transparent;
+    color: #1976d2;
+    font: inherit;
+    cursor: pointer;
+}
+
+.forgot-password:hover {
+    text-decoration: underline;
+}
+
 .auth-link {
     margin-top: 20px;
 

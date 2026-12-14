@@ -365,20 +365,6 @@ function savePredictionToHistory(data, symptoms) {
     }
 }
 
-
-
-
-
-
-
-
-
-
-
-
-
-
-
 async function predictDisease() {
     const checkboxes = document.querySelectorAll(
         "#symptomList input[type='checkbox']:checked"
@@ -403,18 +389,16 @@ async function predictDisease() {
     resultContainer.textContent = "Analyzing selected symptoms...";
 
     try {
-
-    const response = await fetch(
-    "https://medintelai-bz8y.onrender.com/api/predict",
-    {
-        method: "POST",
-        headers: {
-            "Content-Type": "application/json"
-        },
-        body: JSON.stringify({ symptoms })
-    }
-);
-
+        const response = await fetch(
+            "https://medintelai-bz8y.onrender.com/api/predict",
+            {
+                method: "POST",
+                headers: {
+                    "Content-Type": "application/json"
+                },
+                body: JSON.stringify({ symptoms })
+            }
+        );
 
         const data = await response.json();
 
@@ -576,20 +560,18 @@ async function sendMessage() {
     }
 
     try {
-
-const response = await fetch(
-    "https://medintelai-bz8y.onrender.com/api/health-assistant",
-    {
-        method: "POST",
-        headers: {
-            "Content-Type": "application/json"
-        },
-        body: JSON.stringify({
-            messages: conversation
-        })
-    }
-);
-
+        const response = await fetch(
+            "https://medintelai-bz8y.onrender.com/api/health-assistant",
+            {
+                method: "POST",
+                headers: {
+                    "Content-Type": "application/json"
+                },
+                body: JSON.stringify({
+                    messages: conversation
+                })
+            }
+        );
 
         const data = await response.json();
 
@@ -1269,5 +1251,12 @@ out center tags;
 
     renderHistory();
 })();
+// Connect the Predict Disease button
+document.addEventListener("DOMContentLoaded", () => {
+    const predictButton = document.getElementById("predictButton");
 
+    if (predictButton) {
+        predictButton.addEventListener("click", predictDisease);
+    }
+});
 

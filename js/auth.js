@@ -3,6 +3,7 @@ import { auth } from "./firebase-config.js";
 import {
     createUserWithEmailAndPassword,
     signInWithEmailAndPassword,
+    sendPasswordResetEmail,
     updateProfile
 } from
     "https://www.gstatic.com/firebasejs/11.0.2/firebase-auth.js";
@@ -142,6 +143,72 @@ if (registerForm) {
 
 const loginForm =
     document.getElementById("loginForm");
+
+document
+    .querySelectorAll(".forgot-password")
+    .forEach(function (button) {
+
+        button.addEventListener(
+            "click",
+            async function () {
+
+                const emailInput =
+                    document.getElementById(button.dataset.emailId);
+
+                const email =
+                    emailInput.value.trim();
+
+                const message =
+                    document.getElementById(button.dataset.messageId);
+
+
+                if (!email || !emailInput.validity.valid) {
+
+                    message.textContent =
+                        "Enter a valid email address first.";
+
+                    message.style.color = "red";
+                    emailInput.focus();
+
+                    return;
+                }
+
+
+                try {
+
+                    message.textContent =
+                        "Sending password reset email...";
+
+                    message.style.color = "#1976d2";
+
+
+                    await sendPasswordResetEmail(
+                        auth,
+                        email
+                    );
+
+
+                    message.textContent =
+                        "If an account exists for this email, a password reset link has been sent.";
+
+                    message.style.color = "green";
+
+
+                } catch (error) {
+
+                    console.error(error);
+
+                    message.textContent =
+                        error.code === "auth/network-request-failed"
+                            ? "Network error. Please try again."
+                            : "Unable to send a reset email right now. Please try again.";
+
+                    message.style.color = "red";
+                }
+
+            }
+        );
+    });
 
 
 if (loginForm) {
