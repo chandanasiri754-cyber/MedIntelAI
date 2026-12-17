@@ -8,7 +8,6 @@
     <link rel="stylesheet" href="../css/features.css">
 </head>
 <body>
-
 <header class="feature-header">
     <a href="../dashboard.html" class="back-btn">← Back to Dashboard</a>
     <div class="header-title">
@@ -16,27 +15,21 @@
         <p>Prediction History</p>
     </div>
 </header>
-
 <main class="feature-container">
     <section class="feature-hero">
         <h2>📋 Prediction History</h2>
         <p>Review your previous symptom prediction results.</p>
     </section>
-
     <div class="disclaimer">
         These records contain experimental model predictions, not confirmed
         diagnoses. History is stored locally in this browser.
     </div>
-
     <section class="card">
         <h3>Previous Predictions</h3>
-
         <p id="historyStatus" role="status" aria-live="polite"></p>
-
         <div id="historyList">
             <p class="empty-state">Loading prediction history...</p>
         </div>
-
         <button
             type="button"
             id="clearHistoryButton"
@@ -45,7 +38,6 @@
         </button>
     </section>
 </main>
-
 <script src="../js/features.js"></script>
 </body>
 </html>

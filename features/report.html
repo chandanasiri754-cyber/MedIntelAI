@@ -8,7 +8,6 @@
     <link rel="stylesheet" href="../css/features.css">
 </head>
 <body>
-
 <header class="feature-header">
     <a href="../dashboard.html" class="back-btn">← Back to Dashboard</a>
     <div class="header-title">
@@ -16,26 +15,20 @@
         <p>Health Report</p>
     </div>
 </header>
-
 <main class="feature-container">
-
     <section class="feature-hero">
         <h2>📄 Health Report</h2>
         <p>Review your available health information and download a PDF summary.</p>
     </section>
-
     <section class="card">
         <h3>Patient Information</h3>
-
         <div class="report-section">
             <label for="patientName">Name</label>
             <input id="patientName" type="text" maxlength="100"
                    value="User" required>
-
             <label for="patientAge">Age</label>
             <input id="patientAge" type="number" min="1" max="120"
                    placeholder="Enter age (optional)">
-
             <label for="patientGender">Gender (optional)</label>
             <select id="patientGender">
                 <option value="">Prefer not to say</option>
@@ -45,7 +38,6 @@
             </select>
         </div>
     </section>
-
     <section class="card">
         <h3>Latest Prediction</h3>
         <div class="report-section">
@@ -64,7 +56,6 @@
         </div>
         <p>Prediction information is taken from this browser's saved history.</p>
     </section>
-
     <section class="card">
         <h3>Health Information</h3>
         <div class="report-section">
@@ -81,21 +72,17 @@
                    placeholder="e.g. 2.5 litres/day">
         </div>
     </section>
-
     <section class="card">
         <button type="button" id="generateReportButton" class="primary-btn">
             📄 Generate Health Report PDF
         </button>
         <p id="reportStatus" role="status" aria-live="polite"></p>
     </section>
-
     <p class="disclaimer">
         This report is for educational purposes only. ML predictions are not
         confirmed diagnoses and do not replace professional medical advice.
     </p>
-
 </main>
-
 <script src="../js/health-report.js"></script>
 </body>
 </html>
