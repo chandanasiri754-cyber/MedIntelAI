@@ -1,56 +1,39 @@
 document.addEventListener("DOMContentLoaded", () => {
-
     const historyKey = "medintel_prediction_history_v1";
-
-    // Deployed Flask backend URL
     const API_BASE_URL = "https://medintelai-bz8y.onrender.com";
-
     const button = document.getElementById("generateReportButton");
     const status = document.getElementById("reportStatus");
-
     if (!button || !status) {
         console.error("Health report elements not found.");
         return;
     }
-
-    // Read prediction history from browser storage
     function getHistory() {
         try {
             const history = JSON.parse(
                 localStorage.getItem(historyKey) || "[]"
             );
-
             return Array.isArray(history) ? history : [];
-
         } catch (error) {
             console.error("Could not read prediction history:", error);
             return [];
         }
     }
-
-    // Get latest prediction record
     function getLatestRecord() {
         const history = getHistory();
         return history.length ? history[0] : null;
     }
-
     function getPredictions(record) {
         return record && Array.isArray(record.predictions)
             ? record.predictions
             : [];
     }
-
-    // Display latest prediction information
     function displayHistory() {
-
         const record = getLatestRecord();
         const predictions = getPredictions(record);
         const top = predictions[0];
-
         document.getElementById("latestPrediction").textContent =
             top ? (top.disease || "Unknown condition") :
             "No prediction available";
-
         const score = top?.probability;
 
         document.getElementById("latestProbability").textContent =

@@ -1,86 +1,178 @@
 .auth-container {
     min-height: 100vh;
+    width: 100%;
     display: flex;
     justify-content: center;
     align-items: center;
-    padding: 20px;
-    background:
-        linear-gradient(
-            rgba(235, 247, 255, 0.94),
-            rgba(255, 255, 255, 0.94)
-        );
+    padding: 25px;
+    background-image:
+        url("../images/medintel-login-background.png");
+    background-position: center;
+    background-size: cover;
+    background-repeat: no-repeat;
+    position: relative;
 }
 .auth-card {
     width: 100%;
-    max-width: 430px;
-    background: white;
-    padding: 35px;
-    border-radius: 20px;
+    max-width: 440px;
+    padding: 30px 35px;
+    background: rgba(255, 255, 255, 0.91);
+    backdrop-filter: blur(14px);
+    -webkit-backdrop-filter: blur(14px);
+    border: 1px solid rgba(255, 255, 255, 0.95);
+    border-radius: 25px;
     box-shadow:
-        0 10px 35px rgba(0, 0, 0, 0.12);
+        0 15px 45px rgba(0, 50, 120, 0.22);
     text-align: center;
+    position: relative;
+    z-index: 2;
 }
 .logo-circle {
-    width: 75px;
-    height: 75px;
-    margin: 0 auto 15px;
+    width: 65px;
+    height: 65px;
+    margin: 0 auto 10px;
     display: flex;
     align-items: center;
     justify-content: center;
-    background: #e3f2fd;
+    background: #e3f5ff;
     border-radius: 50%;
-    font-size: 38px;
+    font-size: 34px;
 }
 .auth-card h1 {
-    color: #1976d2;
+    color: #0753a6;
+    font-size: 29px;
     margin-bottom: 5px;
 }
 .tagline {
-    color: #6b7280;
-    margin-bottom: 25px;
+    color: #526b8b;
+    font-size: 14px;
+    margin-bottom: 20px;
 }
 .auth-card h2 {
     color: #12395b;
-    margin-bottom: 25px;
+    font-size: 23px;
+    margin-bottom: 22px;
 }
 .auth-card form {
     text-align: left;
 }
 .auth-card label {
     display: block;
-    margin-bottom: 6px;
-    font-weight: bold;
+    margin-bottom: 7px;
+    color: #173c63;
+    font-weight: 600;
+    font-size: 14px;
 }
 .auth-card input {
+    width: 100%;
+    padding: 14px 16px;
     margin-bottom: 18px;
+    border: 1px solid #c9dff2;
+    border-radius: 30px;
+    background: rgba(255, 255, 255, 0.97);
+    color: #12395b;
+    font-size: 15px;
+    outline: none;
+    transition: 0.25s;
 }
-.auth-card .btn {
-    margin-top: 5px;
+.auth-card input:focus {
+    border-color: #078de5;
+    box-shadow:
+        0 0 0 3px rgba(7, 141, 229, 0.13);
+}
+.auth-card input::placeholder {
+    color: #8294ac;
 }
 .forgot-password {
     display: block;
-    margin: -8px 0 12px auto;
+    margin: -8px 0 16px auto;
     padding: 0;
-    border: 0;
+    border: none;
     background: transparent;
-    color: #1976d2;
-    font: inherit;
+    color: #0753a6;
+    font-size: 14px;
+    font-weight: 600;
     cursor: pointer;
 }
 .forgot-password:hover {
+    color: #078de5;
     text-decoration: underline;
 }
-.auth-link {
-    margin-top: 20px;
-
-    color: #6b7280;
-}
-.auth-link a {
-    color: #1976d2;
+.auth-card .btn {
+    width: 100%;
+    padding: 15px;
+    margin-top: 5px;
+    border: none;
+    border-radius: 30px;
+    background:
+        linear-gradient(100deg, #078de5, #102bd3);
+    color: white;
+    font-size: 17px;
     font-weight: bold;
+    cursor: pointer;
+    box-shadow:
+        0 7px 18px rgba(0, 75, 190, 0.25);
+    transition: 0.3s;
+}
+.auth-card .btn:hover {
+    background:
+        linear-gradient(100deg, #087bc9, #0922ae);
+    transform: translateY(-2px);
+    box-shadow:
+        0 10px 24px rgba(0, 75, 190, 0.35);
 }
 .message {
-    margin-top: 15px;
-    font-size: 14px;
+    margin-top: 14px;
+
+    font-size: 13px;
     font-weight: bold;
+
+    line-height: 1.5;
+}
+.auth-link {
+    margin-top: 18px;
+
+    color: #526b8b;
+    font-size: 14px;
+}
+.auth-link a {
+    color: #0753a6;
+    font-weight: bold;
+}
+.auth-link a:hover {
+    color: #078de5;
+    text-decoration: underline;
+}
+@media (max-width: 900px) {
+
+    .auth-container {
+        background-position: center;
+        padding: 25px 15px;
+    }
+    .auth-card {
+        max-width: 420px;
+        padding: 28px;
+    }
+}
+@media (max-width: 600px) {
+    .auth-container {
+        background:
+            linear-gradient(
+                135deg,
+                #dff4ff,
+                #b8e4ff,
+                #effaff
+            );
+        padding: 20px 15px;
+    }
+    .auth-card {
+        max-width: 430px;
+        padding: 28px 22px;
+    }
+    .auth-card h1 {
+        font-size: 26px;
+    }
+    .auth-card h2 {
+        font-size: 21px;
+    }
 }
