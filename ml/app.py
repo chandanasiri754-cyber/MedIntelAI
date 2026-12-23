@@ -352,8 +352,10 @@ def generate_health_report():
 # AI HEALTH ASSISTANT - GEMINI API
 # ============================================================
 
+
 @app.route("/api/health-assistant", methods=["POST"])
 def health_assistant():
+
     data = request.get_json(silent=True)
 
     if not isinstance(data, dict):
@@ -373,6 +375,7 @@ def health_assistant():
     conversation = []
 
     for message in messages[-10:]:
+
         if not isinstance(message, dict):
             continue
 
@@ -446,42 +449,101 @@ information assistant.
         for role, content in conversation
     ]
 
-    try:
-        client = genai.Client(api_key=api_key)
+    model_name = os.environ.get(
+        "GEMINI_MODEL",
+        "gemini-3.8-flash",
+    )
 
-        response = client.models.generate_content(
-            model=os.environ.get(
-                "GEMINI_MODEL",
-                "gemini-3.8-flash",
-            ),
-            contents=contents,
-            config=types.GenerateContentConfig(
-                system_instruction=system_instruction,
-                temperature=0.4,
-                max_output_tokens=700,
-            ),
-        )
+    client = genai.Client(api_key=api_key)
 
-        answer = response.text
+    # Retry temporary Gemini service errors.
+    max_attempts = 3
 
-        if not isinstance(answer, str) or not answer.strip():
-            raise ValueError("Gemini returned an empty response.")
+    for attempt in range(max_attempts):
 
-        return jsonify({
-            "success": True,
-            "reply": answer.strip(),
-        })
+        try:
 
-    except Exception:
-        app.logger.exception("AI Health Assistant / Gemini API error")
+            response = client.models.generate_content(
+                model=model_name,
+                contents=contents,
+                config=types.GenerateContentConfig(
+                    system_instruction=system_instruction,
+                    temperature=0.4,
+                    max_output_tokens=700,
+                ),
+            )
 
-        return jsonify({
-            "success": False,
-            "message": (
-                "The AI service could not complete the request. "
-                "Check the Flask terminal for details."
-            ),
-        }), 502
+            answer = response.text
+
+            if not isinstance(answer, str) or not answer.strip():
+                raise ValueError("Gemini returned an empty response.")
+
+            return jsonify({
+                "success": True,
+                "reply": answer.strip(),
+            })
+
+        except Exception as error:
+
+            error_text = str(error)
+
+            error_code = getattr(error, "code", None)
+
+            if error_code is None:
+                error_code = getattr(error, "status_code", None)
+
+            # Retry only temporary server/rate-limit errors.
+            temporary_error = (
+                error_code in (429, 500, 502, 503, 504)
+                or any(
+                    code in error_text
+                    for code in (
+                        "429",
+                        "500",
+                        "502",
+                        "503",
+                        "504",
+                    )
+                )
+            )
+
+            if temporary_error and attempt < max_attempts - 1:
+
+                wait_seconds = 2 ** (attempt + 1)
+
+                app.logger.warning(
+                    "Gemini temporarily unavailable. "
+                    "Retrying in %s seconds (attempt %s/%s).",
+                    wait_seconds,
+                    attempt + 1,
+                    max_attempts,
+                )
+
+                time.sleep(wait_seconds)
+                continue
+
+            app.logger.exception(
+                "AI Health Assistant / Gemini API error"
+            )
+
+            if temporary_error:
+
+                return jsonify({
+                    "success": False,
+                    "message": (
+                        "The AI service is temporarily busy. "
+                        "Please try again in a minute."
+                    ),
+                }), 503
+
+            return jsonify({
+                "success": False,
+                "message": (
+                    "The AI assistant encountered an error. "
+                    "Please try again later."
+                ),
+            }), 502
+
 
 # ============================================================
 # NEARBY HOSPITALS - OPENSTREETMAP API
