@@ -554,20 +554,42 @@ def search_hospitals():
 out center tags;
 """
 
-        overpass_request = Request(
+        overpass_data = urlencode({
+            "data": overpass_query
+        }).encode("utf-8")
+        overpass_headers = {
+            **headers,
+            "Content-Type": "application/x-www-form-urlencoded"
+        }
+        overpass_endpoints = (
             "https://overpass-api.de/api/interpreter",
-            data=urlencode({
-                "data": overpass_query
-            }).encode("utf-8"),
-            headers={
-                **headers,
-                "Content-Type": "application/x-www-form-urlencoded"
-            },
-            method="POST"
+            "https://overpass.kumi.systems/api/interpreter",
         )
 
-        with urlopen(overpass_request, timeout=40) as response:
-            osm_data = json.loads(response.read().decode("utf-8"))
+        for endpoint in overpass_endpoints:
+            overpass_request = Request(
+                endpoint,
+                data=overpass_data,
+                headers=overpass_headers,
+                method="POST"
+            )
+
+            try:
+                with urlopen(overpass_request, timeout=20) as response:
+                    osm_data = json.loads(
+                        response.read().decode("utf-8")
+                    )
+                break
+            except (OSError, json.JSONDecodeError) as error:
+                app.logger.warning(
+                    "Overpass endpoint %s failed: %s",
+                    endpoint,
+                    error
+                )
+        else:
+            raise RuntimeError(
+                "All Overpass endpoints failed."
+            )
 
         # STEP 3: Format hospital information
         hospitals = []

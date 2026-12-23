@@ -1030,7 +1030,16 @@ async function sendMessage() {
             });
 
 
-            const data = await response.json();
+            const responseText = await response.text();
+            let data;
+
+            try {
+                data = JSON.parse(responseText);
+            } catch {
+                throw new Error(
+                    "The hospital search service returned an invalid response. Please try again later."
+                );
+            }
 
 
             if (!response.ok || !data.success) {
