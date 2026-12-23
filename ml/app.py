@@ -2,6 +2,7 @@ import json
 from urllib.request import Request, urlopen
 from urllib.parse import urlencode
 from urllib.error import HTTPError, URLError
+import time
 from flask import Flask, request, jsonify, send_file
 from flask_cors import CORS
 
@@ -562,31 +563,53 @@ out center tags;
             "Content-Type": "application/x-www-form-urlencoded"
         }
         overpass_endpoints = (
-            "https://overpass-api.de/api/interpreter",
-            "https://overpass.kumi.systems/api/interpreter",
+            ("https://overpass-api.de/api/interpreter", 4),
+            ("https://overpass.kumi.systems/api/interpreter", 1),
         )
+        osm_data = None
 
-        for endpoint in overpass_endpoints:
-            overpass_request = Request(
-                endpoint,
-                data=overpass_data,
-                headers=overpass_headers,
-                method="POST"
-            )
-
-            try:
-                with urlopen(overpass_request, timeout=20) as response:
-                    osm_data = json.loads(
-                        response.read().decode("utf-8")
-                    )
-                break
-            except (OSError, json.JSONDecodeError) as error:
-                app.logger.warning(
-                    "Overpass endpoint %s failed: %s",
+        for endpoint, attempts in overpass_endpoints:
+            for attempt in range(attempts):
+                overpass_request = Request(
                     endpoint,
-                    error
+                    data=overpass_data,
+                    headers=overpass_headers,
+                    method="POST"
                 )
-        else:
+
+                try:
+                    with urlopen(overpass_request, timeout=20) as response:
+                        osm_data = json.loads(
+                            response.read().decode("utf-8")
+                        )
+                    break
+                except HTTPError as error:
+                    app.logger.warning(
+                        "Overpass endpoint %s returned HTTP %s",
+                        endpoint,
+                        error.code
+                    )
+
+                    if (
+                        error.code not in (429, 500, 502, 503, 504)
+                        or attempt + 1 == attempts
+                    ):
+                        break
+
+                except (URLError, TimeoutError, json.JSONDecodeError) as error:
+                    app.logger.warning(
+                        "Overpass endpoint %s failed: %s",
+                        endpoint,
+                        error
+                    )
+                    break
+
+                time.sleep(2 ** (attempt + 1))
+
+            if osm_data is not None:
+                break
+
+        if osm_data is None:
             raise RuntimeError(
                 "All Overpass endpoints failed."
             )

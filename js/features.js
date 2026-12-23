@@ -988,6 +988,183 @@ async function sendMessage() {
     }
 
 
+    async function searchOpenStreetMap(location) {
+        const geocodeUrl = new URL(
+            "https://nominatim.openstreetmap.org/search"
+        );
+        geocodeUrl.search = new URLSearchParams({
+            format: "jsonv2",
+            q: location,
+            limit: "1"
+        });
+
+        const geocodeResponse = await fetch(geocodeUrl);
+
+        if (!geocodeResponse.ok) {
+            throw new Error(
+                `OpenStreetMap location lookup failed (${geocodeResponse.status}).`
+            );
+        }
+
+        const places = await geocodeResponse.json();
+
+        if (!Array.isArray(places) || places.length === 0) {
+            throw new Error(
+                "Location not found. Try a more specific city or area."
+            );
+        }
+
+        const latitude = Number(places[0].lat);
+        const longitude = Number(places[0].lon);
+
+        if (
+            !Number.isFinite(latitude) ||
+            !Number.isFinite(longitude)
+        ) {
+            throw new Error(
+                "OpenStreetMap returned invalid coordinates for that location."
+            );
+        }
+
+        const query = `
+[out:json][timeout:25];
+(
+  node["amenity"~"^(hospital|clinic|doctors)$"](around:5000,${latitude},${longitude});
+  way["amenity"~"^(hospital|clinic|doctors)$"](around:5000,${latitude},${longitude});
+  relation["amenity"~"^(hospital|clinic|doctors)$"](around:5000,${latitude},${longitude});
+  node["healthcare"~"^(hospital|clinic|doctor)$"](around:5000,${latitude},${longitude});
+  way["healthcare"~"^(hospital|clinic|doctor)$"](around:5000,${latitude},${longitude});
+  relation["healthcare"~"^(hospital|clinic|doctor)$"](around:5000,${latitude},${longitude});
+);
+out center tags;
+`;
+
+        const overpassEndpoints = [
+            {
+                url: "https://overpass-api.de/api/interpreter",
+                attempts: 4
+            },
+            {
+                url: "https://overpass.kumi.systems/api/interpreter",
+                attempts: 1
+            }
+        ];
+        let elements;
+        let lastError;
+
+        for (const endpoint of overpassEndpoints) {
+            for (let attempt = 0; attempt < endpoint.attempts; attempt++) {
+                try {
+                    const response = await fetch(endpoint.url, {
+                        method: "POST",
+                        headers: {
+                            "Content-Type":
+                                "application/x-www-form-urlencoded"
+                        },
+                        body: new URLSearchParams({ data: query })
+                    });
+
+                    if (!response.ok) {
+                        if (
+                            (response.status === 429 ||
+                                response.status >= 500) &&
+                            attempt + 1 < endpoint.attempts
+                        ) {
+                            await new Promise(resolve =>
+                                setTimeout(resolve, 2000 * (2 ** attempt))
+                            );
+                            continue;
+                        }
+
+                        throw new Error(
+                            `OpenStreetMap search failed (${response.status}).`
+                        );
+                    }
+
+                    const data = await response.json();
+
+                    if (!Array.isArray(data.elements)) {
+                        throw new Error(
+                            "OpenStreetMap returned an invalid facility list."
+                        );
+                    }
+
+                    elements = data.elements;
+                    break;
+                } catch (error) {
+                    lastError = error;
+                    console.warn(
+                        `OpenStreetMap endpoint ${endpoint.url} failed:`,
+                        error
+                    );
+                    break;
+                }
+            }
+
+            if (elements !== undefined) break;
+        }
+
+        if (elements === undefined) {
+            throw lastError ||
+                new Error("OpenStreetMap search is unavailable.");
+        }
+
+        const typeLabels = {
+            hospital: "Hospital",
+            clinic: "Clinic",
+            doctors: "Doctor / Medical Practice",
+            doctor: "Doctor / Medical Practice"
+        };
+
+        const hospitals = elements
+            .map(item => {
+                const tags = item.tags || {};
+                const latitude = item.lat ?? item.center?.lat;
+                const longitude = item.lon ?? item.center?.lon;
+
+                if (
+                    !Number.isFinite(Number(latitude)) ||
+                    !Number.isFinite(Number(longitude))
+                ) {
+                    return null;
+                }
+
+                const address = [
+                    tags["addr:housenumber"],
+                    tags["addr:street"],
+                    tags["addr:suburb"],
+                    tags["addr:city"] || tags["addr:town"]
+                ].filter(Boolean).join(", ");
+                const facilityType =
+                    tags.amenity || tags.healthcare || "";
+
+                return {
+                    id: `${item.type}-${item.id}`,
+                    name: tags.name || tags["name:en"] ||
+                        "Unnamed healthcare facility",
+                    type: typeLabels[facilityType] ||
+                        "Healthcare facility",
+                    address: address || "Address not available",
+                    latitude: Number(latitude),
+                    longitude: Number(longitude)
+                };
+            })
+            .filter(Boolean);
+
+        const uniqueHospitals = [
+            ...new Map(
+                hospitals.map(hospital => [hospital.id, hospital])
+            ).values()
+        ].sort((a, b) => a.name.localeCompare(b.name));
+
+        return {
+            location,
+            count: uniqueHospitals.length,
+            hospitals: uniqueHospitals
+        };
+    }
+
+
     form.addEventListener("submit", async event => {
 
         event.preventDefault();
@@ -1004,6 +1181,7 @@ async function sendMessage() {
 
 
         searchButton.disabled = true;
+        locationInput.disabled = true;
 
         searchButton.textContent = "Searching...";
 
@@ -1065,22 +1243,36 @@ async function sendMessage() {
             );
 
             status.textContent =
-                error.message ||
-                "Unable to search hospitals. Please try again.";
+                "The hospital service is unavailable. Trying OpenStreetMap directly...";
 
-            results.replaceChildren();
-
-            results.appendChild(
-                createElement(
-                    "p",
-                    "Please check your internet connection or try again later.",
-                    "empty-state"
-                )
-            );
+            try {
+                const data = await searchOpenStreetMap(location);
+                renderHospitals(data.hospitals);
+                status.textContent =
+                    `${data.count} healthcare facilities found near ${data.location}.`;
+            } catch (fallbackError) {
+                console.error(
+                    "OpenStreetMap fallback error:",
+                    fallbackError
+                );
+                status.textContent =
+                    fallbackError.message ||
+                    error.message ||
+                    "Unable to search hospitals. Please try again.";
+                results.replaceChildren();
+                results.appendChild(
+                    createElement(
+                        "p",
+                        "Could not contact the hospital search services. Check your connection and try again.",
+                        "empty-state"
+                    )
+                );
+            }
 
         } finally {
 
             searchButton.disabled = false;
+            locationInput.disabled = false;
 
             searchButton.textContent =
                 "📍 Search Hospitals";
