@@ -988,194 +988,6 @@ async function sendMessage() {
     }
 
 
-    async function searchOpenStreetMap(location) {
-        const geocodeUrl = new URL(
-            "https://nominatim.openstreetmap.org/search"
-        );
-        geocodeUrl.search = new URLSearchParams({
-            format: "jsonv2",
-            q: location,
-            limit: "1"
-        });
-
-        const geocodeResponse = await fetch(geocodeUrl);
-
-        if (!geocodeResponse.ok) {
-            throw new Error(
-                `OpenStreetMap location lookup failed (${geocodeResponse.status}).`
-            );
-        }
-
-        const places = await geocodeResponse.json();
-
-        if (!Array.isArray(places) || places.length === 0) {
-            throw new Error(
-                "Location not found. Try a more specific city or area."
-            );
-        }
-
-        const latitude = Number(places[0].lat);
-        const longitude = Number(places[0].lon);
-
-        if (
-            !Number.isFinite(latitude) ||
-            !Number.isFinite(longitude)
-        ) {
-            throw new Error(
-                "OpenStreetMap returned invalid coordinates for that location."
-            );
-        }
-
-        const query = `
-[out:json][timeout:12];
-(
-  nwr["amenity"="hospital"](around:5000,${latitude},${longitude});
-  nwr["healthcare"="hospital"](around:5000,${latitude},${longitude});
-);
-out center tags;
-`;
-
-        const overpassEndpoints = [
-            {
-                url: "https://overpass-api.de/api/interpreter",
-                attempts: 4
-            }
-        ];
-        let elements;
-        let lastError;
-
-        for (const endpoint of overpassEndpoints) {
-            for (let attempt = 0; attempt < endpoint.attempts; attempt++) {
-                try {
-                    const response = await fetch(endpoint.url, {
-                        method: "POST",
-                        headers: {
-                            "Content-Type":
-                                "application/x-www-form-urlencoded"
-                        },
-                        body: new URLSearchParams({ data: query })
-                    });
-
-                    if (!response.ok) {
-                        if (
-                            (response.status === 429 ||
-                                response.status >= 500) &&
-                            attempt + 1 < endpoint.attempts
-                        ) {
-                            await new Promise(resolve =>
-                                setTimeout(resolve, 2000 * (2 ** attempt))
-                            );
-                            continue;
-                        }
-
-                        throw new Error(
-                            `OpenStreetMap search failed (${response.status}).`
-                        );
-                    }
-
-                    const responseText = await response.text();
-                    let data;
-
-                    try {
-                        data = JSON.parse(responseText);
-                    } catch {
-                        if (attempt + 1 < endpoint.attempts) {
-                            await new Promise(resolve =>
-                                setTimeout(
-                                    resolve,
-                                    2000 * (2 ** attempt)
-                                )
-                            );
-                            continue;
-                        }
-
-                        throw new Error(
-                            "OpenStreetMap returned an invalid response."
-                        );
-                    }
-
-                    if (!Array.isArray(data.elements)) {
-                        throw new Error(
-                            "OpenStreetMap returned an invalid facility list."
-                        );
-                    }
-
-                    elements = data.elements;
-                    break;
-                } catch (error) {
-                    lastError = error;
-                    console.warn(
-                        `OpenStreetMap endpoint ${endpoint.url} failed:`,
-                        error
-                    );
-                    break;
-                }
-            }
-
-            if (elements !== undefined) break;
-        }
-
-        if (elements === undefined) {
-            throw lastError ||
-                new Error("OpenStreetMap search is unavailable.");
-        }
-
-        const typeLabels = {
-            hospital: "Hospital",
-            clinic: "Clinic",
-            doctors: "Doctor / Medical Practice",
-            doctor: "Doctor / Medical Practice"
-        };
-
-        const hospitals = elements
-            .map(item => {
-                const tags = item.tags || {};
-                const latitude = item.lat ?? item.center?.lat;
-                const longitude = item.lon ?? item.center?.lon;
-
-                if (
-                    !Number.isFinite(Number(latitude)) ||
-                    !Number.isFinite(Number(longitude))
-                ) {
-                    return null;
-                }
-
-                const address = [
-                    tags["addr:housenumber"],
-                    tags["addr:street"],
-                    tags["addr:suburb"],
-                    tags["addr:city"] || tags["addr:town"]
-                ].filter(Boolean).join(", ");
-                const facilityType =
-                    tags.amenity || tags.healthcare || "";
-
-                return {
-                    id: `${item.type}-${item.id}`,
-                    name: tags.name || tags["name:en"] ||
-                        "Unnamed healthcare facility",
-                    type: typeLabels[facilityType] ||
-                        "Healthcare facility",
-                    address: address || "Address not available",
-                    latitude: Number(latitude),
-                    longitude: Number(longitude)
-                };
-            })
-            .filter(Boolean);
-
-        const uniqueHospitals = [
-            ...new Map(
-                hospitals.map(hospital => [hospital.id, hospital])
-            ).values()
-        ].sort((a, b) => a.name.localeCompare(b.name));
-
-        return {
-            location,
-            count: uniqueHospitals.length,
-            hospitals: uniqueHospitals
-        };
-    }
-
-
     form.addEventListener("submit", async event => {
 
         event.preventDefault();
@@ -1197,12 +1009,48 @@ out center tags;
         searchButton.textContent = "Searching...";
 
         status.textContent =
-            "Searching for nearby hospitals...";
+            "Finding this location and nearby hospitals...";
 
         results.replaceChildren();
 
 
         try {
+            const geocodeUrl = new URL(
+                "https://nominatim.openstreetmap.org/search"
+            );
+            geocodeUrl.search = new URLSearchParams({
+                format: "jsonv2",
+                q: location,
+                limit: "1"
+            });
+
+            const geocodeResponse = await fetch(geocodeUrl);
+
+            if (!geocodeResponse.ok) {
+                throw new Error(
+                    `Location lookup failed (${geocodeResponse.status}).`
+                );
+            }
+
+            const places = await geocodeResponse.json();
+
+            if (!Array.isArray(places) || places.length === 0) {
+                throw new Error(
+                    "Location not found. Try a more specific city or area."
+                );
+            }
+
+            const latitude = Number(places[0].lat);
+            const longitude = Number(places[0].lon);
+
+            if (
+                !Number.isFinite(latitude) ||
+                !Number.isFinite(longitude)
+            ) {
+                throw new Error(
+                    "The location service returned invalid coordinates."
+                );
+            }
 
             const response = await fetch(API_URL, {
 
@@ -1213,7 +1061,9 @@ out center tags;
                 },
 
                 body: JSON.stringify({
-                    location: location
+                    location: location,
+                    latitude: latitude,
+                    longitude: longitude
                 })
 
             });
@@ -1254,31 +1104,19 @@ out center tags;
             );
 
             status.textContent =
-                "The hospital service is unavailable. Trying OpenStreetMap directly...";
+                error instanceof TypeError
+                    ? "Could not connect to the hospital service. Please check your connection and try again."
+                    : error.message ||
+                        "Hospital search failed. Please try again.";
 
-            try {
-                const data = await searchOpenStreetMap(location);
-                renderHospitals(data.hospitals);
-                status.textContent =
-                    `${data.count} healthcare facilities found near ${data.location}.`;
-            } catch (fallbackError) {
-                console.error(
-                    "OpenStreetMap fallback error:",
-                    fallbackError
-                );
-                status.textContent =
-                    fallbackError.message ||
-                    error.message ||
-                    "Unable to search hospitals. Please try again.";
-                results.replaceChildren();
-                results.appendChild(
-                    createElement(
-                        "p",
-                        "Could not contact the hospital search services. Check your connection and try again.",
-                        "empty-state"
-                    )
-                );
-            }
+            results.replaceChildren();
+            results.appendChild(
+                createElement(
+                    "p",
+                    "The hospital search service could not complete this request. Please try again shortly.",
+                    "empty-state"
+                )
+            );
 
         } finally {
 

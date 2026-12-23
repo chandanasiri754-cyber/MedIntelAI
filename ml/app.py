@@ -513,32 +513,50 @@ def search_hospitals():
 
     try:
 
-        # STEP 1: Convert location into coordinates
-        geocode_url = (
-            "https://nominatim.openstreetmap.org/search?"
-            + urlencode({
-                "format": "jsonv2",
-                "q": location,
-                "limit": 1
-            })
-        )
+        if "latitude" in data or "longitude" in data:
+            try:
+                latitude = float(data.get("latitude"))
+                longitude = float(data.get("longitude"))
+            except (TypeError, ValueError, OverflowError):
+                return jsonify({
+                    "success": False,
+                    "message": "Please provide valid location coordinates."
+                }), 400
 
-        geocode_request = Request(
-            geocode_url,
-            headers=headers
-        )
+            if not (
+                -90 <= latitude <= 90 and
+                -180 <= longitude <= 180
+            ):
+                return jsonify({
+                    "success": False,
+                    "message": "Location coordinates are out of range."
+                }), 400
+        else:
+            geocode_url = (
+                "https://nominatim.openstreetmap.org/search?"
+                + urlencode({
+                    "format": "jsonv2",
+                    "q": location,
+                    "limit": 1
+                })
+            )
 
-        with urlopen(geocode_request, timeout=15) as response:
-            places = json.loads(response.read().decode("utf-8"))
+            geocode_request = Request(
+                geocode_url,
+                headers=headers
+            )
 
-        if not places:
-            return jsonify({
-                "success": False,
-                "message": "Location not found. Please enter a more specific city or area."
-            }), 404
+            with urlopen(geocode_request, timeout=15) as response:
+                places = json.loads(response.read().decode("utf-8"))
 
-        latitude = float(places[0]["lat"])
-        longitude = float(places[0]["lon"])
+            if not places:
+                return jsonify({
+                    "success": False,
+                    "message": "Location not found. Please enter a more specific city or area."
+                }), 404
+
+            latitude = float(places[0]["lat"])
+            longitude = float(places[0]["lon"])
 
         # STEP 2: Search hospitals within 5 km
         overpass_query = f"""
