@@ -1,4 +1,7 @@
-
+import json
+from urllib.request import Request, urlopen
+from urllib.parse import urlencode
+from urllib.error import HTTPError, URLError
 from flask import Flask, request, jsonify, send_file
 from flask_cors import CORS
 
@@ -473,7 +476,194 @@ information assistant.
             ),
         }), 502
 
+# ============================================================
+# NEARBY HOSPITALS - OPENSTREETMAP API
+# ============================================================
 
+@app.route("/api/hospitals", methods=["POST"])
+def search_hospitals():
+
+    data = request.get_json(silent=True)
+
+    if not isinstance(data, dict):
+        return jsonify({
+            "success": False,
+            "message": "Please provide valid JSON data."
+        }), 400
+
+    location = str(data.get("location") or "").strip()
+
+    if not location:
+        return jsonify({
+            "success": False,
+            "message": "Please enter a city or area."
+        }), 400
+
+    if len(location) > 150:
+        return jsonify({
+            "success": False,
+            "message": "Location name is too long."
+        }), 400
+
+    headers = {
+        "User-Agent": "MedIntelAI/1.0 (https://silver-figolla-6465f9.netlify.app)",
+        "Accept": "application/json"
+    }
+
+    try:
+
+        # STEP 1: Convert location into coordinates
+        geocode_url = (
+            "https://nominatim.openstreetmap.org/search?"
+            + urlencode({
+                "format": "jsonv2",
+                "q": location,
+                "limit": 1
+            })
+        )
+
+        geocode_request = Request(
+            geocode_url,
+            headers=headers
+        )
+
+        with urlopen(geocode_request, timeout=15) as response:
+            places = json.loads(response.read().decode("utf-8"))
+
+        if not places:
+            return jsonify({
+                "success": False,
+                "message": "Location not found. Please enter a more specific city or area."
+            }), 404
+
+        latitude = float(places[0]["lat"])
+        longitude = float(places[0]["lon"])
+
+        # STEP 2: Search healthcare facilities within 5 km
+        overpass_query = f"""
+[out:json][timeout:25];
+(
+  node["amenity"~"^(hospital|clinic|doctors)$"](around:5000,{latitude},{longitude});
+  way["amenity"~"^(hospital|clinic|doctors)$"](around:5000,{latitude},{longitude});
+  relation["amenity"~"^(hospital|clinic|doctors)$"](around:5000,{latitude},{longitude});
+
+  node["healthcare"~"^(hospital|clinic|doctor)$"](around:5000,{latitude},{longitude});
+  way["healthcare"~"^(hospital|clinic|doctor)$"](around:5000,{latitude},{longitude});
+  relation["healthcare"~"^(hospital|clinic|doctor)$"](around:5000,{latitude},{longitude});
+);
+out center tags;
+"""
+
+        overpass_request = Request(
+            "https://overpass-api.de/api/interpreter",
+            data=urlencode({
+                "data": overpass_query
+            }).encode("utf-8"),
+            headers={
+                **headers,
+                "Content-Type": "application/x-www-form-urlencoded"
+            },
+            method="POST"
+        )
+
+        with urlopen(overpass_request, timeout=40) as response:
+            osm_data = json.loads(response.read().decode("utf-8"))
+
+        # STEP 3: Format hospital information
+        hospitals = []
+
+        for item in osm_data.get("elements", []):
+
+            tags = item.get("tags", {})
+
+            lat = item.get("lat")
+            lon = item.get("lon")
+
+            if lat is None or lon is None:
+                center = item.get("center", {})
+                lat = center.get("lat")
+                lon = center.get("lon")
+
+            if lat is None or lon is None:
+                continue
+
+            name = (
+                tags.get("name")
+                or tags.get("name:en")
+                or "Unnamed healthcare facility"
+            )
+
+            amenity = tags.get("amenity", "")
+            healthcare = tags.get("healthcare", "")
+
+            facility_type = (
+                amenity if amenity in
+                ("hospital", "clinic", "doctors")
+                else healthcare
+            )
+
+            type_labels = {
+                "hospital": "Hospital",
+                "clinic": "Clinic",
+                "doctors": "Doctor / Medical Practice",
+                "doctor": "Doctor / Medical Practice"
+            }
+
+            address_parts = [
+                tags.get("addr:housenumber"),
+                tags.get("addr:street"),
+                tags.get("addr:suburb"),
+                tags.get("addr:city") or tags.get("addr:town")
+            ]
+
+            address = ", ".join(
+                part for part in address_parts if part
+            )
+
+            hospitals.append({
+                "id": f'{item.get("type")}-{item.get("id")}',
+                "name": name,
+                "type": type_labels.get(
+                    facility_type,
+                    "Healthcare facility"
+                ),
+                "address": address or "Address not available",
+                "latitude": float(lat),
+                "longitude": float(lon)
+            })
+
+        # Remove duplicates
+        unique_hospitals = {
+            hospital["id"]: hospital
+            for hospital in hospitals
+        }
+
+        hospital_list = sorted(
+            unique_hospitals.values(),
+            key=lambda hospital: hospital["name"].lower()
+        )
+
+        return jsonify({
+            "success": True,
+            "location": location,
+            "count": len(hospital_list),
+            "hospitals": hospital_list,
+            "message": (
+                f"{len(hospital_list)} healthcare facilities found."
+            )
+        })
+
+    except Exception:
+
+        app.logger.exception("Nearby Hospitals API error")
+
+        return jsonify({
+            "success": False,
+            "message": (
+                "Hospital search service is temporarily unavailable. "
+                "Please try again later."
+            )
+        }), 502
 # ============================================================
 # RUN SERVER
 # ============================================================

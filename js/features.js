@@ -846,267 +846,241 @@ async function sendMessage() {
 
 /* =========================================================
    MedIntel AI - Nearby Hospitals
-   Uses OpenStreetMap Nominatim and Overpass services.
+   Uses the deployed Flask backend.
    ========================================================= */
 
 (() => {
+
     const form = document.getElementById("hospitalSearchForm");
 
-    // features.js is shared across multiple feature pages.
+    // Run only on the Nearby Hospitals page.
     if (!form) return;
 
-    const locationInput = document.getElementById("hospitalLocation");
-    const searchButton = document.getElementById("hospitalSearchButton");
-    const status = document.getElementById("hospitalStatus");
-    const results = document.getElementById("hospitalResults");
+    const locationInput =
+        document.getElementById("hospitalLocation");
 
-    const NOMINATIM_URL =
-        "https://nominatim.openstreetmap.org/search";
+    const searchButton =
+        document.getElementById("hospitalSearchButton");
 
-    const OVERPASS_URL =
-        "https://overpass-api.de/api/interpreter";
+    const status =
+        document.getElementById("hospitalStatus");
 
-    let requestNumber = 0;
+    const results =
+        document.getElementById("hospitalResults");
 
-    function setStatus(message) {
-        status.textContent = message;
-    }
+    const API_URL =
+        "https://medintelai-bz8y.onrender.com/api/hospitals";
+
 
     function createElement(tag, text, className) {
+
         const element = document.createElement(tag);
+
         element.textContent = text;
-        if (className) element.className = className;
+
+        if (className) {
+            element.className = className;
+        }
+
         return element;
     }
 
+
     function addLink(parent, text, url) {
+
         const link = document.createElement("a");
+
         link.textContent = text;
         link.href = url;
         link.target = "_blank";
         link.rel = "noopener noreferrer";
+
         parent.appendChild(link);
     }
 
-    async function searchHospitals(location, currentRequest) {
-        // Find the coordinates of the entered city or area.
-        const geocodeUrl = new URL(NOMINATIM_URL);
-        geocodeUrl.searchParams.set("format", "jsonv2");
-        geocodeUrl.searchParams.set("q", location);
-        geocodeUrl.searchParams.set("limit", "1");
 
-        const geocodeResponse = await fetch(geocodeUrl);
+    function renderHospitals(hospitals) {
 
-        if (!geocodeResponse.ok) {
-            throw new Error("Could not look up that location.");
-        }
-
-        const places = await geocodeResponse.json();
-
-        if (currentRequest !== requestNumber) return;
-
-        if (!places.length) {
-            setStatus("Location not found. Try a more specific city or area.");
-            return;
-        }
-
-        const latitude = Number(places[0].lat);
-        const longitude = Number(places[0].lon);
-
-        if (!Number.isFinite(latitude) || !Number.isFinite(longitude)) {
-            throw new Error("The location returned invalid coordinates.");
-        }
-
-        // Search for hospitals, clinics, and doctors within approximately
-        // 5 km of the selected location.
-        const query = `
-[out:json][timeout:25];
-(
-  node["amenity"~"^(hospital|clinic|doctors)$"](around:5000,${latitude},${longitude});
-  way["amenity"~"^(hospital|clinic|doctors)$"](around:5000,${latitude},${longitude});
-  relation["amenity"~"^(hospital|clinic|doctors)$"](around:5000,${latitude},${longitude});
-);
-out center tags;
-`;
-
-        const response = await fetch(OVERPASS_URL, {
-            method: "POST",
-            headers: {
-                "Content-Type": "application/x-www-form-urlencoded;charset=UTF-8"
-            },
-            body: "data=" + encodeURIComponent(query)
-        });
-
-        if (!response.ok) {
-            throw new Error("The hospital search service is temporarily unavailable.");
-        }
-
-        const data = await response.json();
-
-        if (currentRequest !== requestNumber) return;
-
-        const facilities = (data.elements || [])
-            .map(item => {
-                const lat = item.lat ?? item.center?.lat;
-                const lon = item.lon ?? item.center?.lon;
-                const tags = item.tags || {};
-
-                if (!Number.isFinite(Number(lat)) ||
-                    !Number.isFinite(Number(lon))) {
-                    return null;
-                }
-
-                const name = tags.name ||
-                    tags["name:en"] ||
-                    "Unnamed healthcare facility";
-
-                const address = [
-                    tags["addr:housenumber"],
-                    tags["addr:street"],
-                    tags["addr:suburb"],
-                    tags["addr:city"] || tags["addr:town"]
-                ].filter(Boolean).join(", ");
-
-                const typeLabels = {
-                    hospital: "Hospital",
-                    clinic: "Clinic",
-                    doctors: "Doctor / Medical Practice"
-                };
-
-                return {
-                    id: `${item.type}-${item.id}`,
-                    name,
-                    type: typeLabels[tags.amenity] || "Healthcare facility",
-                    address,
-                    latitude: Number(lat),
-                    longitude: Number(lon)
-                };
-            })
-            .filter(Boolean);
-
-        // Avoid displaying the same facility more than once.
-        const uniqueFacilities = [
-            ...new Map(facilities.map(item => [item.id, item])).values()
-        ];
-
-        uniqueFacilities.sort((a, b) =>
-            a.name.localeCompare(b.name)
-        );
-
-        renderFacilities(uniqueFacilities);
-
-        setStatus(
-            `${uniqueFacilities.length} healthcare facility/facilities found ` +
-            "within approximately 5 km of the selected location."
-        );
-    }
-
-    function renderFacilities(facilities) {
         results.replaceChildren();
 
-        if (facilities.length === 0) {
+        if (!hospitals || hospitals.length === 0) {
+
             results.appendChild(
                 createElement(
                     "p",
-                    "No mapped facilities found nearby. Try another area or search using a larger city.",
+                    "No healthcare facilities found within approximately 5 km. Try another location.",
                     "empty-state"
                 )
             );
+
             return;
         }
 
-        facilities.forEach(facility => {
+
+        hospitals.forEach(hospital => {
+
             const card = document.createElement("article");
+
             card.className = "hospital-card";
 
             card.appendChild(
-                createElement("h4", `🏥 ${facility.name}`)
+                createElement(
+                    "h4",
+                    `🏥 ${hospital.name}`
+                )
             );
 
             card.appendChild(
-                createElement("p", `Type: ${facility.type}`)
+                createElement(
+                    "p",
+                    `Type: ${hospital.type}`
+                )
             );
 
-            if (facility.address) {
-                card.appendChild(
-                    createElement("p", `Address: ${facility.address}`)
-                );
-            } else {
-                card.appendChild(
-                    createElement("p", "Address not available in map data.")
-                );
-            }
+            card.appendChild(
+                createElement(
+                    "p",
+                    `Address: ${hospital.address}`
+                )
+            );
 
-            const latitude = facility.latitude;
-            const longitude = facility.longitude;
+            const latitude = Number(hospital.latitude);
+            const longitude = Number(hospital.longitude);
+
+            if (
+                !Number.isFinite(latitude) ||
+                !Number.isFinite(longitude)
+            ) {
+                return;
+            }
 
             const mapUrl =
                 `https://www.openstreetmap.org/?mlat=${latitude}` +
                 `&mlon=${longitude}#map=17/${latitude}/${longitude}`;
 
             const directionsUrl =
-                `https://www.google.com/maps/dir/?api=1&destination=` +
+                "https://www.google.com/maps/dir/?api=1&destination=" +
                 `${latitude}%2C${longitude}`;
 
             const links = document.createElement("p");
+
             addLink(links, "View on Map", mapUrl);
-            links.appendChild(document.createTextNode(" | "));
+
+            links.appendChild(
+                document.createTextNode(" | ")
+            );
+
             addLink(links, "Get Directions", directionsUrl);
 
             card.appendChild(links);
+
             results.appendChild(card);
+
         });
 
-        const attribution = createElement(
-            "p",
-            "Map data © OpenStreetMap contributors"
+
+        results.appendChild(
+            createElement(
+                "p",
+                "Map data © OpenStreetMap contributors"
+            )
         );
-        attribution.style.fontSize = "0.85rem";
-        results.appendChild(attribution);
     }
 
+
     form.addEventListener("submit", async event => {
+
         event.preventDefault();
 
         const location = locationInput.value.trim();
 
         if (!location) {
-            setStatus("Please enter a city or area.");
+
+            status.textContent =
+                "Please enter a city or area.";
+
             return;
         }
 
-        const currentRequest = ++requestNumber;
 
         searchButton.disabled = true;
+
         searchButton.textContent = "Searching...";
+
+        status.textContent =
+            "Searching for nearby hospitals...";
+
         results.replaceChildren();
-        setStatus("Finding the location and searching for nearby facilities...");
+
 
         try {
-            await searchHospitals(location, currentRequest);
-        } catch (error) {
-            if (currentRequest === requestNumber) {
-                setStatus(
-                    "Could not complete the hospital search. Check your internet connection and try again."
-                );
-                results.replaceChildren();
-                results.appendChild(
-                    createElement(
-                        "p",
-                        error.message || "The search service is unavailable."
-                    )
-                );
-                console.error("Hospital search error:", error);
-            }
-        } finally {
-            if (currentRequest === requestNumber) {
-                searchButton.disabled = false;
-                searchButton.textContent = "📍 Search Hospitals";
-            }
-        }
-    });
-})();
 
+            const response = await fetch(API_URL, {
+
+                method: "POST",
+
+                headers: {
+                    "Content-Type": "application/json"
+                },
+
+                body: JSON.stringify({
+                    location: location
+                })
+
+            });
+
+
+            const data = await response.json();
+
+
+            if (!response.ok || !data.success) {
+
+                throw new Error(
+                    data.message ||
+                    "Hospital search failed."
+                );
+            }
+
+
+            renderHospitals(data.hospitals);
+
+            status.textContent =
+                `${data.count} healthcare facilities found near ${data.location}.`;
+
+
+        } catch (error) {
+
+            console.error(
+                "Nearby Hospitals error:",
+                error
+            );
+
+            status.textContent =
+                error.message ||
+                "Unable to search hospitals. Please try again.";
+
+            results.replaceChildren();
+
+            results.appendChild(
+                createElement(
+                    "p",
+                    "Please check your internet connection or try again later.",
+                    "empty-state"
+                )
+            );
+
+        } finally {
+
+            searchButton.disabled = false;
+
+            searchButton.textContent =
+                "📍 Search Hospitals";
+
+        }
+
+    });
+
+})();
 /* ==========================================
    MedIntel AI - Prediction History
    ========================================== */
