@@ -540,17 +540,12 @@ def search_hospitals():
         latitude = float(places[0]["lat"])
         longitude = float(places[0]["lon"])
 
-        # STEP 2: Search healthcare facilities within 5 km
+        # STEP 2: Search hospitals within 5 km
         overpass_query = f"""
-[out:json][timeout:25];
+[out:json][timeout:12];
 (
-  node["amenity"~"^(hospital|clinic|doctors)$"](around:5000,{latitude},{longitude});
-  way["amenity"~"^(hospital|clinic|doctors)$"](around:5000,{latitude},{longitude});
-  relation["amenity"~"^(hospital|clinic|doctors)$"](around:5000,{latitude},{longitude});
-
-  node["healthcare"~"^(hospital|clinic|doctor)$"](around:5000,{latitude},{longitude});
-  way["healthcare"~"^(hospital|clinic|doctor)$"](around:5000,{latitude},{longitude});
-  relation["healthcare"~"^(hospital|clinic|doctor)$"](around:5000,{latitude},{longitude});
+  nwr["amenity"="hospital"](around:5000,{latitude},{longitude});
+  nwr["healthcare"="hospital"](around:5000,{latitude},{longitude});
 );
 out center tags;
 """
@@ -564,7 +559,6 @@ out center tags;
         }
         overpass_endpoints = (
             ("https://overpass-api.de/api/interpreter", 4),
-            ("https://overpass.kumi.systems/api/interpreter", 1),
         )
         osm_data = None
 

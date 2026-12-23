@@ -1027,14 +1027,10 @@ async function sendMessage() {
         }
 
         const query = `
-[out:json][timeout:25];
+[out:json][timeout:12];
 (
-  node["amenity"~"^(hospital|clinic|doctors)$"](around:5000,${latitude},${longitude});
-  way["amenity"~"^(hospital|clinic|doctors)$"](around:5000,${latitude},${longitude});
-  relation["amenity"~"^(hospital|clinic|doctors)$"](around:5000,${latitude},${longitude});
-  node["healthcare"~"^(hospital|clinic|doctor)$"](around:5000,${latitude},${longitude});
-  way["healthcare"~"^(hospital|clinic|doctor)$"](around:5000,${latitude},${longitude});
-  relation["healthcare"~"^(hospital|clinic|doctor)$"](around:5000,${latitude},${longitude});
+  nwr["amenity"="hospital"](around:5000,${latitude},${longitude});
+  nwr["healthcare"="hospital"](around:5000,${latitude},${longitude});
 );
 out center tags;
 `;
@@ -1043,10 +1039,6 @@ out center tags;
             {
                 url: "https://overpass-api.de/api/interpreter",
                 attempts: 4
-            },
-            {
-                url: "https://overpass.kumi.systems/api/interpreter",
-                attempts: 1
             }
         ];
         let elements;
@@ -1081,7 +1073,26 @@ out center tags;
                         );
                     }
 
-                    const data = await response.json();
+                    const responseText = await response.text();
+                    let data;
+
+                    try {
+                        data = JSON.parse(responseText);
+                    } catch {
+                        if (attempt + 1 < endpoint.attempts) {
+                            await new Promise(resolve =>
+                                setTimeout(
+                                    resolve,
+                                    2000 * (2 ** attempt)
+                                )
+                            );
+                            continue;
+                        }
+
+                        throw new Error(
+                            "OpenStreetMap returned an invalid response."
+                        );
+                    }
 
                     if (!Array.isArray(data.elements)) {
                         throw new Error(
