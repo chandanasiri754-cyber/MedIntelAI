@@ -398,6 +398,9 @@ def health_assistant():
 
         conversation.append((role, content))
 
+    if conversation and conversation[0][0] == "assistant":
+        conversation.pop(0)
+
     if not conversation or conversation[-1][0] != "user":
         return jsonify({
             "success": False,
@@ -435,20 +438,23 @@ information assistant.
 - This assistant is not a substitute for professional medical care.
 """
 
-    transcript = "\n".join(
-        f"{'User' if role == 'user' else 'Assistant'}: {content}"
+    contents = [
+        types.Content(
+            role="model" if role == "assistant" else "user",
+            parts=[types.Part(text=content)],
+        )
         for role, content in conversation
-    )
+    ]
 
     try:
         client = genai.Client(api_key=api_key)
 
         response = client.models.generate_content(
             model=os.environ.get(
-            "GEMINI_MODEL",
-            "gemini-3.8-flash"
+                "GEMINI_MODEL",
+                "gemini-3.8-flash",
             ),
-            contents=transcript,
+            contents=contents,
             config=types.GenerateContentConfig(
                 system_instruction=system_instruction,
                 temperature=0.4,
@@ -458,12 +464,12 @@ information assistant.
 
         answer = response.text
 
-        if not answer:
+        if not isinstance(answer, str) or not answer.strip():
             raise ValueError("Gemini returned an empty response.")
 
         return jsonify({
             "success": True,
-            "reply": answer,
+            "reply": answer.strip(),
         })
 
     except Exception:

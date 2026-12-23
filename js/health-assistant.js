@@ -5,7 +5,7 @@ const chatMessages = document.getElementById("chatMessages");
 const assistantInput = document.getElementById("assistantInput");
 const sendButton = document.querySelector(".chat-input button");
 
-const conversation = [];
+let conversation = [];
 let isSending = false;
 
 
@@ -40,14 +40,14 @@ window.sendMessage = async function () {
     assistantInput.value = "";
     addMessage(question, "user");
 
-    conversation.push({
+    const requestConversation = conversation.concat({
         role: "user",
         content: question
     });
 
-    // Keep recent conversation context
-    while (conversation.length > 10) {
-        conversation.shift();
+    // Keep complete user/assistant turns together when trimming context.
+    while (requestConversation.length > 10) {
+        requestConversation.splice(0, 2);
     }
 
     isSending = true;
@@ -70,7 +70,7 @@ window.sendMessage = async function () {
             },
 
             body: JSON.stringify({
-                messages: conversation
+                messages: requestConversation
             })
         });
 
@@ -94,7 +94,7 @@ window.sendMessage = async function () {
             );
         }
 
-        if (!data.reply) {
+        if (typeof data.reply !== "string" || !data.reply.trim()) {
             throw new Error(
                 "The AI assistant returned an empty response."
             );
@@ -106,14 +106,13 @@ window.sendMessage = async function () {
         // Display AI response
         addMessage(data.reply, "bot");
 
-        // Save AI response in conversation history
-        conversation.push({
+        conversation = requestConversation.concat({
             role: "assistant",
             content: data.reply
         });
 
         while (conversation.length > 10) {
-            conversation.shift();
+            conversation.splice(0, 2);
         }
 
     } catch (error) {
