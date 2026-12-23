@@ -868,8 +868,9 @@ async function sendMessage() {
     const results =
         document.getElementById("hospitalResults");
 
-    const API_URL =
-        "https://medintelai-bz8y.onrender.com/api/hospitals";
+    const API_URL = window.location.hostname.endsWith(".netlify.app")
+        ? "/.netlify/functions/hospitals"
+        : "https://silver-figolla-6465f9.netlify.app/.netlify/functions/hospitals";
 
 
     function createElement(tag, text, className) {
