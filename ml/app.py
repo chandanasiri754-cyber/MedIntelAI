@@ -614,7 +614,9 @@ out center tags;
                         endpoint,
                         error
                     )
-                    break
+
+                    if attempt + 1 == attempts:
+                        break
 
                 time.sleep(2 ** (attempt + 1))
 
